@@ -52,7 +52,6 @@
     },
     "packageManager": "pnpm@11.21.0",
     "scripts": {
-        "install": "node-gyp-build",
         "install:frozen": "pnpm install --config.strict-dep-builds=true --frozen-lockfile --package-import-method copy",
         "prebuild": "node tools/prebuild.mjs",
         "check:prebuilds": "node tools/check-prebuilds.mjs",
