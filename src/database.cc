@@ -24,6 +24,7 @@ Napi::Object Database::Init(Napi::Env env, Napi::Object exports) {
 
     auto t = DefineClass(env, "Database", {
         InstanceMethod("close", &Database::Close, napi_default_method),
+        InstanceMethod("_closeSync", &Database::CloseSync, napi_default_method),
         InstanceMethod("exec", &Database::Exec, napi_default_method),
         InstanceMethod("wait", &Database::Wait, napi_default_method),
         InstanceMethod("loadExtension", &Database::LoadExtension, napi_default_method),
@@ -522,6 +523,50 @@ void Database::Work_AfterClose(napi_env e, napi_status status, void* data) {
         Napi::Value info[] = { Napi::String::New(env, "close") };
         EMIT_EVENT(db->Value(), 1, info);
     }
+}
+
+Napi::Value Database::CloseSync(const Napi::CallbackInfo& info) {
+    auto env = info.Env();
+    auto* db = this;
+
+    if (!db->IsOpen() || db->_handle == NULL) {
+        EXCEPTION("Database is closed", SQLITE_MISUSE, exception);
+        exception.As<Napi::Error>().ThrowAsJavaScriptException();
+        return env.Null();
+    }
+    if (db->db_state != DbState::Open || db->pending > 0
+            || !db->queue.empty() || db->exclusiveHeld
+            || db->sync_sqlite_depth > 0) {
+        EXCEPTION(
+            "database is busy: closeSync requires a fully idle database",
+            SQLITE_BUSY, exception);
+        exception.As<Napi::Error>().ThrowAsJavaScriptException();
+        return env.Null();
+    }
+
+    // Same teardown order as Work_BeginClose: tear down every handle that
+    // sqlite3_close would otherwise leave dangling, then close inline.
+    db->RemoveCallbacks();
+    db->RemoveUserFunctions();
+    db->RemoveAuthorizer();
+    db->RemoveProgressHandler();
+    db->RemovePreupdateHook();
+    db->CloseLiveSessions();
+    db->CloseLiveBlobs();
+    db->ReleaseJsChannelIfIdle();
+    db->db_state = DbState::Closing;
+
+    int status = sqlite3_close(db->_handle);
+    if (status != SQLITE_OK) {
+        std::string message = sqlite3_errmsg(db->_handle);
+        db->db_state = DbState::Open;
+        EXCEPTION(message, status, exception);
+        exception.As<Napi::Error>().ThrowAsJavaScriptException();
+        return env.Null();
+    }
+    db->_handle = NULL;
+    db->db_state = DbState::Closed;
+    return env.Undefined();
 }
 
 Napi::Value Database::Serialize(const Napi::CallbackInfo& info) {

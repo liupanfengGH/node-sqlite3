@@ -16,7 +16,7 @@
         "MACOSX_DEPLOYMENT_TARGET": "12.0",
       },
       "msvs_settings": {
-        "VCCLCompilerTool": { "ExceptionHandling": 1 },
+        "VCCLCompilerTool": { "ExceptionHandling": 1, "AdditionalOptions": ["/utf-8"] },
       },
       "include_dirs": [
         "<!@(node -p \"require('node-addon-api').include\")"],

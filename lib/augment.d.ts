@@ -795,6 +795,12 @@ declare module './native.js' {
         ): Statement;
 
         /**
+         * Closes the connection synchronously (requires a fully idle
+         * connection); flushes the statement caches before sqlite3_close.
+         */
+        closeSync(): void;
+
+        /**
          * Runs a `PRAGMA` and resolves its parsed rows; `{ simple: true }`
          * resolves the first column of the first row.
          * @since 9.1.0

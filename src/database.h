@@ -529,6 +529,10 @@ protected:
     Napi::Value Parallelize(const Napi::CallbackInfo& info);
     Napi::Value Configure(const Napi::CallbackInfo& info);
     Napi::Value Interrupt(const Napi::CallbackInfo& info);
+    // Synchronous close for the sync fast path: requires a fully idle
+    // connection (no async work queued or in flight) and calls sqlite3_close
+    // on the JS thread, mirroring Work_BeginClose/Work_AfterClose.
+    Napi::Value CloseSync(const Napi::CallbackInfo& info);
     // Delivers the profile ('profile' event) batons already queued for
     // this connection, synchronously. A finished statement's timing is
     // handed over on the worker thread and dispatched to JS on a later
